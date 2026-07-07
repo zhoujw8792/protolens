@@ -5,6 +5,7 @@ pub mod ftpcmd;
 pub mod ftpdata;
 pub mod http;
 pub mod imap;
+pub mod modbus;
 pub mod ordpacket;
 pub mod pop3;
 pub mod sip;

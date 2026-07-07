@@ -17,7 +17,7 @@ use crate::readline::*;
 use crate::{byte::*, eof::*, octet::*, rawpacket::*, read::*, readn::*};
 use crate::{
     common::*, config::*, dnstcp::*, dnsudp::*, enum_map::EnumMap, ftpcmd::*, ftpdata::*, heap::*,
-    http::*, imap::*, ordpacket::*, parser::*, pktstrm::*, pop3::*, sip::*, smb::SmbFactory,
+    http::*, imap::*, modbus::ModbusFactory, ordpacket::*, parser::*, pktstrm::*, pop3::*, sip::*, smb::SmbFactory,
     smtp::*, stats::*, tls::TlsFactory,
 };
 use std::{cell::RefCell, ffi::c_void, marker::PhantomData, ptr, rc::Rc};
@@ -112,6 +112,9 @@ where
     cb_tls_cert_start: Option<CbTlsCertStart>,
     cb_tls_cert: Option<CbTlsCert>,
     cb_tls_cert_stop: Option<CbTlsCertStop>,
+
+    cb_modbus_hdr: Option<CbModbusHdr>,
+    cb_modbus_data: Option<CbModbusData>,
 
     #[cfg(test)]
     cb_raw_pkt: Option<CbRawPkt<T>>,
@@ -208,6 +211,9 @@ where
             cb_tls_cert: None,
             cb_tls_cert_stop: None,
 
+            cb_modbus_hdr: None,
+            cb_modbus_data: None,
+
             #[cfg(test)]
             cb_raw_pkt: None,
             #[cfg(test)]
@@ -256,6 +262,8 @@ where
             .insert(L7Proto::Smb, Box::new(SmbFactory::<T>::new()));
         self.parsers
             .insert(L7Proto::Tls, Box::new(TlsFactory::<T>::new()));
+        self.parsers
+            .insert(L7Proto::Modbus, Box::new(ModbusFactory::<T>::new()));
 
         #[cfg(test)]
         {
@@ -774,6 +782,20 @@ where
         F: TlsCertEvtCbFn + 'static,
     {
         self.cb_tls_cert_stop = Some(Rc::new(RefCell::new(callback)) as CbTlsCertStop);
+    }
+
+    pub fn set_cb_modbus_hdr<F>(&mut self, callback: F)
+    where
+        F: ModbusHdrCbFn + 'static,
+    {
+        self.cb_modbus_hdr = Some(Rc::new(RefCell::new(callback)) as CbModbusHdr);
+    }
+
+    pub fn set_cb_modbus_data<F>(&mut self, callback: F)
+    where
+        F: ModbusDataCbFn + 'static,
+    {
+        self.cb_modbus_data = Some(Rc::new(RefCell::new(callback)) as CbModbusData);
     }
 }
 

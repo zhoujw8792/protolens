@@ -32,6 +32,7 @@ typedef enum {
     DNSTCP,
     SMB,
     TLS,
+    MODBUS,
     L7UNKNOWN,
 } L7Proto;
 
@@ -340,6 +341,34 @@ void protolens_set_cb_tls_srv_key(FfiProlens *prolens, CbData callback);
 void protolens_set_cb_tls_cert_start(FfiProlens *prolens, CbTlsEvt callback);
 void protolens_set_cb_tls_cert(FfiProlens *prolens, CbData callback);
 void protolens_set_cb_tls_cert_stop(FfiProlens *prolens, CbTlsEvt callback);
+
+// ============ Modbus ============
+
+typedef enum {
+    MODBUS_FC_READ_COILS              = 0x01,
+    MODBUS_FC_READ_DISCRETE_INPUTS    = 0x02,
+    MODBUS_FC_READ_HOLDING_REGISTERS  = 0x03,
+    MODBUS_FC_READ_INPUT_REGISTERS    = 0x04,
+    MODBUS_FC_WRITE_SINGLE_COIL       = 0x05,
+    MODBUS_FC_WRITE_SINGLE_REGISTER   = 0x06,
+    MODBUS_FC_WRITE_MULTIPLE_COILS    = 0x0F,
+    MODBUS_FC_WRITE_MULTIPLE_REGISTERS = 0x10,
+    MODBUS_FC_UNKNOWN                 = 0xFF,
+} CModbusFuncCode;
+
+typedef struct {
+    uint16_t         trans_id;
+    uint16_t         protocol_id;
+    uint16_t         length;
+    uint8_t          unit_id;
+    CModbusFuncCode  func_code;
+} CModbusHeader;
+
+typedef void (*CbModbusHdr)(CModbusHeader header, uint32_t offset, const void *ctx);
+typedef void (*CbModbusData)(const uint8_t *data, size_t len, uint32_t offset, const void *ctx);
+
+void protolens_set_cb_modbus_hdr(FfiProlens *prolens, CbModbusHdr callback);
+void protolens_set_cb_modbus_data(FfiProlens *prolens, CbModbusData callback);
 
 #ifdef __cplusplus
 }

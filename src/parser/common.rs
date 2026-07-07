@@ -1,5 +1,6 @@
 use crate::dnsudp::Qclass;
 use crate::{Direction, DnsHeader, OptRR, Packet, PktStrm, Qtype, RR, ReadRet};
+use crate::parser::modbus::ModbusHeader;
 use memchr::memmem::Finder;
 use nom::{
     IResult,
@@ -84,6 +85,12 @@ impl<F: FnMut(&SmbHeader, *mut c_void)> SmbFileStopCbFn for F {}
 pub trait TlsCertEvtCbFn: FnMut(*mut c_void) {}
 impl<F: FnMut(*mut c_void)> TlsCertEvtCbFn for F {}
 
+pub trait ModbusHdrCbFn: FnMut(&ModbusHeader, u32, *mut c_void) {}
+impl<F: FnMut(&ModbusHeader, u32, *mut c_void)> ModbusHdrCbFn for F {}
+
+pub trait ModbusDataCbFn: FnMut(&[u8], u32, *mut c_void) {}
+impl<F: FnMut(&[u8], u32, *mut c_void)> ModbusDataCbFn for F {}
+
 pub(crate) type CbOrdPkt<T> = Rc<RefCell<dyn OrdPktCbFn<T> + 'static>>;
 pub(crate) type CbUser = Rc<RefCell<dyn DataCbFn + 'static>>;
 pub(crate) type CbPass = Rc<RefCell<dyn DataCbFn + 'static>>;
@@ -114,6 +121,8 @@ pub(crate) type CbTlsKey = Rc<RefCell<dyn DataCbFn + 'static>>;
 pub(crate) type CbTlsCertStart = Rc<RefCell<dyn TlsCertEvtCbFn + 'static>>;
 pub(crate) type CbTlsCert = Rc<RefCell<dyn DataCbFn + 'static>>;
 pub(crate) type CbTlsCertStop = Rc<RefCell<dyn TlsCertEvtCbFn + 'static>>;
+pub(crate) type CbModbusHdr = Rc<RefCell<dyn ModbusHdrCbFn + 'static>>;
+pub(crate) type CbModbusData = Rc<RefCell<dyn ModbusDataCbFn + 'static>>;
 
 #[derive(Clone)]
 pub(crate) struct Callbacks {

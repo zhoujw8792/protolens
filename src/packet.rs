@@ -17,6 +17,7 @@ pub enum L7Proto {
     DnsTcp,
     Smb,
     Tls,
+    Modbus,
 
     #[cfg(test)]
     RawPacket,

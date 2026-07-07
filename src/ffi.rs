@@ -240,6 +240,7 @@ pub enum CL7Proto {
     DnsTcp,
     Smb,
     Tls,
+    Modbus,
 
     Unknown,
 }
@@ -259,6 +260,7 @@ impl From<CL7Proto> for L7Proto {
             CL7Proto::DnsTcp => L7Proto::DnsTcp,
             CL7Proto::Smb => L7Proto::Smb,
             CL7Proto::Tls => L7Proto::Tls,
+            CL7Proto::Modbus => L7Proto::Modbus,
             CL7Proto::Unknown => L7Proto::Unknown,
         }
     }
@@ -2046,4 +2048,95 @@ pub extern "C" fn protolens_set_cb_tls_cert_stop(
         callback.unwrap()(ctx);
     };
     prolens.0.set_cb_tls_cert_stop(wrapper);
+}
+
+// ============ Modbus FFI ============
+
+use crate::parser::modbus::{ModbusFuncCode, ModbusHeader as RustModbusHeader};
+
+#[repr(C)]
+#[derive(Debug, Copy, Clone, PartialEq)]
+pub enum CModbusFuncCode {
+    ReadCoils = 0x01,
+    ReadDiscreteInputs = 0x02,
+    ReadHoldingRegisters = 0x03,
+    ReadInputRegisters = 0x04,
+    WriteSingleCoil = 0x05,
+    WriteSingleRegister = 0x06,
+    WriteMultipleCoils = 0x0F,
+    WriteMultipleRegisters = 0x10,
+    Unknown = 0xFF,
+}
+
+impl From<ModbusFuncCode> for CModbusFuncCode {
+    fn from(fc: ModbusFuncCode) -> Self {
+        match fc {
+            ModbusFuncCode::ReadCoils => CModbusFuncCode::ReadCoils,
+            ModbusFuncCode::ReadDiscreteInputs => CModbusFuncCode::ReadDiscreteInputs,
+            ModbusFuncCode::ReadHoldingRegisters => CModbusFuncCode::ReadHoldingRegisters,
+            ModbusFuncCode::ReadInputRegisters => CModbusFuncCode::ReadInputRegisters,
+            ModbusFuncCode::WriteSingleCoil => CModbusFuncCode::WriteSingleCoil,
+            ModbusFuncCode::WriteSingleRegister => CModbusFuncCode::WriteSingleRegister,
+            ModbusFuncCode::WriteMultipleCoils => CModbusFuncCode::WriteMultipleCoils,
+            ModbusFuncCode::WriteMultipleRegisters => CModbusFuncCode::WriteMultipleRegisters,
+            ModbusFuncCode::Unknown => CModbusFuncCode::Unknown,
+        }
+    }
+}
+
+#[repr(C)]
+#[derive(Debug, Copy, Clone)]
+pub struct CModbusHeader {
+    pub trans_id: u16,
+    pub protocol_id: u16,
+    pub length: u16,
+    pub unit_id: u8,
+    pub func_code: CModbusFuncCode,
+}
+
+impl From<&RustModbusHeader> for CModbusHeader {
+    fn from(hdr: &RustModbusHeader) -> Self {
+        CModbusHeader {
+            trans_id: hdr.trans_id,
+            protocol_id: hdr.protocol_id,
+            length: hdr.length,
+            unit_id: hdr.unit_id,
+            func_code: hdr.func_code.into(),
+        }
+    }
+}
+
+type CbModbusHdr = extern "C" fn(header: CModbusHeader, offset: u32, ctx: *mut c_void);
+type CbModbusData = extern "C" fn(data: *const u8, len: usize, offset: u32, ctx: *mut c_void);
+
+#[unsafe(no_mangle)]
+pub extern "C" fn protolens_set_cb_modbus_hdr(
+    prolens: *mut FfiProlens,
+    callback: Option<CbModbusHdr>,
+) {
+    if prolens.is_null() || callback.is_none() {
+        return;
+    }
+
+    let prolens = unsafe { &mut *prolens };
+    let wrapper = move |hdr: &RustModbusHeader, offset: u32, ctx: *mut c_void| {
+        callback.unwrap()(CModbusHeader::from(hdr), offset, ctx);
+    };
+    prolens.0.set_cb_modbus_hdr(wrapper);
+}
+
+#[unsafe(no_mangle)]
+pub extern "C" fn protolens_set_cb_modbus_data(
+    prolens: *mut FfiProlens,
+    callback: Option<CbModbusData>,
+) {
+    if prolens.is_null() || callback.is_none() {
+        return;
+    }
+
+    let prolens = unsafe { &mut *prolens };
+    let wrapper = move |data: &[u8], offset: u32, ctx: *mut c_void| {
+        callback.unwrap()(data.as_ptr(), data.len(), offset, ctx);
+    };
+    prolens.0.set_cb_modbus_data(wrapper);
 }
